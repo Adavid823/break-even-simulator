@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Advanced Break-even and Cash Runway Simulator</title>
+<style>
+:root{--bg:#f2f4ef;--panel:#fff;--ink:#14281f;--mute:#5b6b62;--line:#d9ded6;--grid:#e4e8e1;--accent:#0f6b4f;--on:#fff;--good:#0f6b4f;--bad:#b3261e;--info:#1a73e8;--warn:#f57c00;color-scheme:light}
+:root[data-theme=dark]{--bg:#0f1a15;--panel:#16251e;--ink:#e8efe9;--mute:#9db0a4;--line:#2b3d34;--grid:#22332a;--accent:#4fd1a0;--on:#0f1a15;--good:#4fd1a0;--bad:#ff8a80;--info:#64b5f6;--warn:#ffb74d;color-scheme:dark}
+@media print{:root,:root[data-theme=dark]{--bg:#fff;--panel:#fff;--ink:#14281f;--mute:#5b6b62;--line:#d9ded6;--grid:#e4e8e1;--good:#0f6b4f;--bad:#b3261e;--info:#1a73e8}aside,.tools,.actions,.kpi-help{display:none!important}main{display:block!important}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+header{max-width:1180px;margin:0 auto;padding:22px 20px 6px;display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:center}
+h1{font:600 1.7rem/1.2 Georgia,"Times New Roman",serif;margin:0}
+.sub{margin:4px 0 0;color:var(--mute);max-width:60ch}
+.tools{display:flex;gap:8px;align-items:center}
+select,button,input[type=number],input[type=text]{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:.4rem .65rem}
+button{cursor:pointer}
+button.pri{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:600}
+button.sec{background:var(--panel);color:var(--ink);border-color:var(--line)}
+main{max-width:1180px;margin:0 auto;padding:14px 20px 40px;display:grid;grid-template-columns:350px 1fr;gap:28px}
+aside{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px;align-self:start;position:sticky;top:16px}
+aside h2{font-size:1rem;margin:0 0 10px}
+.f{margin-bottom:14px}
+.f label{display:block;font-size:.92rem;margin-bottom:4px;position:relative}
+.f .help{position:absolute;right:0;top:0;color:var(--info);cursor:help;font-size:1.1em;font-weight:bold;margin-left:4px}
+.f .help:hover::after{content:attr(data-tip);position:absolute;right:0;top:100%;background:var(--ink);color:var(--panel);padding:8px 12px;border-radius:6px;font-size:.85rem;width:220px;z-index:10;line-height:1.4}
+.row{display:grid;grid-template-columns:1fr 112px;gap:10px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--accent)}
+input[type=number]{width:100%}
+.save{border-top:1px solid var(--line);margin-top:18px;padding-top:14px}
+.save .row{grid-template-columns:1fr auto}
+ul{list-style:none;margin:10px 0 0;padding:0}
+li{display:flex;gap:6px;align-items:center;padding:4px 0;font-size:.92rem}
+li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+li button{padding:.15rem .5rem;font-size:.85rem}
+.mute{color:var(--mute)}
+#msg{min-height:1.2em;font-size:.85rem;color:var(--mute);margin:6px 0 0}
+.verdict{font:1.45rem/1.4 Georgia,"Times New Roman",serif;max-width:62ch;margin:0 0 6px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin:20px 0}
+.kpi-card{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px}
+.kpi-card .label{font-size:.8rem;color:var(--mute);margin-bottom:4px}
+.kpi-card .value{font-size:1.3rem;font-weight:600}
+.kpi-card .value.good{color:var(--good)}.kpi-card .value.bad{color:var(--bad)}.kpi-card .value.warn{color:var(--warn)}
+figure{margin:26px 0 0;border-top:1px solid var(--line);padding-top:14px}
+figcaption{font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:.88rem;color:var(--mute);margin:4px 0 6px}
+.sw{display:inline-block;width:24px;border-top:3px solid;margin-right:6px;vertical-align:middle}
+.sw.worst{border-top-style:dashed;border-color:var(--bad)}.sw.exp{border-color:var(--ink)}.sw.best{border-color:var(--good)}.sw.profit{border-color:var(--good)}.sw.cumulative{border-color:var(--info)}
+svg{width:100%;height:auto;display:block}
+.gl{stroke:var(--grid)}.zl{stroke:var(--mute);stroke-width:1.3}
+.tk{fill:var(--mute);font-size:11px}.mk{fill:var(--ink);font-size:12px;font-weight:600}
+path{fill:none;stroke-width:2.4;stroke-linejoin:round}
+.s-worst,.s-cost{stroke:var(--bad)}.s-exp{stroke:var(--ink)}.s-best,.s-rev{stroke:var(--good)}.s-profit{stroke:var(--good)}.s-cumulative{stroke:var(--info)}
+path.s-exp{stroke-width:3.2}path.s-worst{stroke-dasharray:7 5}
+circle{fill:var(--panel);stroke-width:2.6}
+.tw{overflow-x:auto;margin-top:26px;border-top:1px solid var(--line);padding-top:14px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--line);white-space:nowrap}
+thead th{color:var(--mute);font-weight:600;font-size:.88rem}
+td.bad{color:var(--bad);font-weight:600}td.good{color:var(--good);font-weight:600}
+.actions{display:flex;gap:10px;margin-top:22px;flex-wrap:wrap}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.presets button{font-size:.85rem;padding:.3rem .6rem}
+@media(max-width:860px){main{grid-template-columns:1fr}aside{position:static}.verdict{font-size:1.25rem}.kpi{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Advanced Break-even and Cash Runway Simulator</h1>
+    <p class="sub">Comprehensive financial planning tool with KPIs, tax analysis, and what-if scenarios.</p>
+  </div>
+  <div class="tools">
+    <label class="mute" for="cur">Currency</label>
+    <select id="cur"></select>
+    <button id="theme" type="button" aria-pressed="false">Dark mode</button>
+  </div>
+</header>
+
+<main>
+  <aside aria-label="Business inputs">
+    <h2>Your numbers</h2>
+    <div class="presets">
+      <button class="sec" type="button" data-preset="startup">Startup</button>
+      <button class="sec" type="button" data-preset="retail">Retail</button>
+      <button class="sec" type="button" data-preset="saas">SaaS</button>
+      <button class="sec" type="button" data-preset="manufacturing">Manufacturing</button>
+    </div>
+    <div id="fields"></div>
+    <button id="reset" type="button">Reset to example</button>
+    <div class="save">
+      <h2>Saved scenarios</h2>
+      <div class="row">
+        <input type="text" id="sname" placeholder="Scenario name" aria-label="Scenario name" maxlength="40">
+        <button class="pri" id="save" type="button">Save</button>
+      </div>
+      <p id="msg" aria-live="polite"></p>
+      <ul id="list"></ul>
+    </div>
+  </aside>
+
+  <section aria-label="Results">
+    <p class="verdict" id="verdict" aria-live="polite"></p>
+
+    <div class="kpi" id="kpi"></div>
+
+    <figure>
+      <figcaption>Cash balance by month</figcaption>
+      <div class="legend">
+        <span><i class="sw worst"></i>Worst case</span>
+        <span><i class="sw exp"></i>Expected</span>
+        <span><i class="sw best"></i>Best case</span>
+      </div>
+      <div id="cash"></div>
+    </figure>
+
+    <div class="tw">
+      <table>
+        <thead><tr><th>Scenario</th><th>Monthly growth</th><th>Profitable from</th><th>Lowest cash</th><th>Cash lasts</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+
+    <figure>
+      <figcaption>Sales versus total costs at each sales volume</figcaption>
+      <div class="legend">
+        <span><i class="sw best"></i>Sales</span>
+        <span><i class="sw worst"></i>Total costs</span>
+      </div>
+      <div id="be"></div>
+    </figure>
+
+    <figure>
+      <figcaption>Monthly profit/loss (Expected case)</figcaption>
+      <div class="legend">
+        <span><i class="sw profit"></i>Profit/Loss</span>
+      </div>
+      <div id="profit"></div>
+    </figure>
+
+    <figure>
+      <figcaption>Cumulative profit/loss (Expected case)</figcaption>
+      <div class="legend">
+        <span><i class="sw cumulative"></i>Cumulative</span>
+      </div>
+      <div id="cumulative"></div>
+    </figure>
+
+    <div class="tw">
+      <table>
+        <thead><tr><th>Month</th><th>Units</th><th>Revenue</th><th>Variable Costs</th><th>Fixed Costs</th><th>Tax</th><th>Net Profit</th><th>Cash Balance</th></tr></thead>
+        <tbody id="pltable"></tbody>
+      </table>
+    </div>
+
+    <div class="actions">
+      <button class="pri" id="csv" type="button">Export CSV</button>
+      <button id="pdf" type="button">Print or save as PDF</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function(){
+var N=36,$=function(id){return document.getElementById(id)};
+var CUR=[['₦','Nigerian naira (₦)'],['$','US dollar ($)'],['£','British pound (£)'],['€','Euro (€)'],['GH₵','Ghanaian cedi (GH₵)'],['KSh','Kenyan shilling (KSh)'],['R','South African rand (R)'],['TSh','Tanzanian shilling (TSh)'],['USh','Ugandan shilling (USh)'],['E£','Egyptian pound (E£)'],['MAD','Moroccan dirham (MAD)'],['CFA','CFA franc (CFA)'],['AED','UAE dirham (AED)'],['SAR','Saudi riyal (SAR)'],['₹','Indian rupee (₹)'],['CN¥','Chinese yuan (CN¥)'],['¥','Japanese yen (¥)'],['CA$','Canadian dollar (CA$)'],['A$','Australian dollar (A$)'],['R$','Brazilian real (R$)']];
+var F=[
+ {id:'price',label:'Price per unit',v:5000,min:0,max:20000,step:50,cur:1,help:'Selling price for each unit of your product or service'},
+ {id:'vc',label:'Variable cost per unit',v:2800,min:0,max:20000,step:50,cur:1,help:'Costs that vary with each unit sold (materials, labor, shipping, etc.)'},
+ {id:'fixed',label:'Fixed costs per month',v:600000,min:0,max:3000000,step:10000,cur:1,help:'Costs that stay the same regardless of sales (rent, salaries, utilities, etc.)'},
+ {id:'startup',label:'One-time startup costs',v:500000,min:0,max:5000000,step:10000,cur:1,help:'Initial investment needed before operations (equipment, licenses, deposits, etc.)'},
+ {id:'cash',label:'Starting cash',v:3000000,min:0,max:20000000,step:50000,cur:1,help:'Available cash after paying startup costs'},
+ {id:'tax',label:'Corporate tax rate (%)',v:25,min:0,max:50,step:1,cur:0,help:'Tax rate applied to profits (0 if not yet profitable or tax-exempt)'},
+ {id:'u0',label:'Units sold in month 1',v:150,min:0,max:2000,step:5,help:'Expected sales volume in the first month of operations'},
+ {id:'g',label:'Monthly growth in units (%)',v:6,min:-10,max:30,step:0.5,cur:0,help:'Expected monthly growth rate in sales volume (can be negative)'},
+ {id:'sp',label:'Best and worst case spread (± points)',v:4,min:0,max:15,step:0.5,cur:0,help:'Variation range for optimistic and pessimistic scenarios'}
+];
+var PRESETS={
+  startup:{price:5000,vc:2800,fixed:600000,startup:500000,cash:3000000,tax:25,u0:150,g:6,sp:4},
+  retail:{price:50,vc:30,fixed:15000,startup:100000,cash:200000,tax:20,u0:500,g:8,sp:5},
+  saas:{price:99,vc:15,fixed:25000,startup:200000,cash:500000,tax:21,u0:50,g:15,sp:6},
+  manufacturing:{price:150,vc:85,fixed:80000,startup:400000,cash:800000,tax:22,u0:300,g:5,sp:3}
+};
+var s={},sym='₦',R=[];
+var store={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}};
+var cf=new Intl.NumberFormat('en',{notation:'compact',maximumFractionDigits:1});
+function num(n){return Math.round(n).toLocaleString('en-US')}
+function fmt(n){return (n<0?'−':'')+sym+num(Math.abs(n))}
+function cmp(n){return (n<0?'−':'')+sym+cf.format(Math.abs(n))}
+function r1(n){return Math.round(n*10)/10}
+function esc(t){return String(t).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+/* theme */
+var root=document.documentElement;
+function setTheme(t){root.dataset.theme=t;$('theme').textContent=t==='dark'?'Light mode':'Dark mode';$('theme').setAttribute('aria-pressed',t==='dark')}
+setTheme(store.get('bcr.theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'));
+$('theme').onclick=function(){var t=root.dataset.theme==='dark'?'light':'dark';store.set('bcr.theme',t);setTheme(t)};
+
+/* currency */
+$('cur').innerHTML=CUR.map(function(c){return '<option value="'+c[0]+'">'+c[1]+'</option>'}).join('');
+function setCur(c){if(!CUR.some(function(x){return x[0]===c}))return;sym=c;$('cur').value=c;F.forEach(function(f){if(f.cur)$('l-'+f.id).textContent=f.label+' ('+sym+')'})}
+$('cur').onchange=function(){store.set('bcr.cur',this.value);setCur(this.value);run()};
+
+/* presets */
+document.querySelectorAll('.presets button').forEach(function(btn){
+  btn.onclick=function(){
+    var p=PRESETS[this.dataset.preset];
+    if(p){F.forEach(function(f){if(p[f.id]!==undefined)setField(f,p[f.id])});run();$('msg').textContent='Loaded '+this.dataset.preset+' preset.';}
+  };
+});
+
+/* fields */
+function setField(f,v){s[f.id]=v;$('n-'+f.id).value=v;var r=$('r-'+f.id);if(v>+r.max)r.max=v;r.value=v}
+F.forEach(function(f){
+  $('fields').insertAdjacentHTML('beforeend','<div class="f"><label for="n-'+f.id+'"><span id="l-'+f.id+'">'+f.label+'</span>'+(f.help?'<span class="help" data-tip="'+f.help+'">?</span>':'')+'</label><div class="row"><input type="range" id="r-'+f.id+'" min="'+f.min+'" max="'+f.max+'" step="'+f.step+'" value="'+f.v+'" aria-label="'+f.label+' slider"><input type="number" id="n-'+f.id+'" step="'+f.step+'" value="'+f.v+'"></div></div>');
+  s[f.id]=f.v;
+  $('r-'+f.id).oninput=function(){$('n-'+f.id).value=this.value;s[f.id]=+this.value;run()};
+  $('n-'+f.id).oninput=function(){var v=parseFloat(this.value);if(isNaN(v))return;v=Math.max(f.min,v);s[f.id]=v;var r=$('r-'+f.id);if(v>+r.max)r.max=v;r.value=v;run()};
+});
+$('reset').onclick=function(){F.forEach(function(f){setField(f,f.v)});run()};
+
+/* model */
+function sim(g){
+  var u=s.u0,c=s.cash-s.startup,cm=s.price-s.vc,cash=[c],units=[],low=c,lowM=0,out=0,pm=0,profits=[],taxRate=s.tax/100;
+  for(var m=1;m<=N;m++){
+    var revenue=u*s.price,variableCost=u*s.vc,contribution=revenue-variableCost,profitBeforeTax=contribution-s.fixed,tax=profitBeforeTax>0?profitBeforeTax*taxRate:0,netProfit=profitBeforeTax-tax;
+    c+=netProfit;cash.push(c);units.push(u);profits.push(netProfit);
+    if(c<low){low=c;lowM=m}
+    if(!out&&c<0)out=m;
+    if(!pm&&netProfit>=0)pm=m;
+    u*=1+g/100;
+  }
+  return {g:g,cash:cash,units:units,profits:profits,low:low,lowM:lowM,out:out,pm:pm};
+}
+
+/* KPI calculation */
+function calcKPI(){
+  var cm=s.price-s.vc,cmRatio=cm>0?(cm/s.price*100):0,bu=cm>0?s.fixed/cm:Infinity,e=sim(s.g),totalRevenue=e.units.reduce(function(a,b){return a+b*s.price},0),totalProfit=e.profits.reduce(function(a,b){return a+b},0),roi=totalProfit>0?(totalProfit/(s.cash)*100):0,marginOfSafety=0;
+  if(e.pm&&e.units[e.pm-1]>0){marginOfSafety=((e.units[e.pm-1]-bu)/e.units[e.pm-1]*100).toFixed(1);}
+  return {
+    contributionMargin:cm,
+    contributionMarginRatio:cmRatio,
+    breakEvenUnits:bu,
+    roi:roi,
+    marginOfSafety:marginOfSafety,
+    totalRevenue:totalRevenue,
+    totalProfit:totalProfit
+  };
+}
+
+/* chart */
+function chart(el,o){
+  var W=720,H=300,L=62,Rt=16,T=14,B=44,all=[];
+  o.series.forEach(function(x){all=all.concat(x.y)});
+  var y0=Math.min.apply(null,all.concat(o.zero?[0]:[])),y1=Math.max.apply(null,all.concat(o.zero?[0]:[]));
+  if(y0===y1)y1=y0+1;
+  var raw=(y1-y0)/4,p=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].filter(function(k){return k*p>=raw})[0]*p;
+  y0=Math.floor(y0/st)*st;y1=Math.ceil(y1/st)*st;
+  var xs=o.xs,x0=xs[0],x1=xs[xs.length-1];
+  var X=function(v){return L+(v-x0)/(x1-x0)*(W-L-Rt)},Y=function(v){return T+(1-(v-y0)/(y1-y0))*(H-T-B)};
+  var h='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+o.label+'">',v,i;
+  for(v=y0;v<=y1+st/2;v+=st)h+='<line class="gl" x1="'+L+'" x2="'+(W-Rt)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text class="tk" x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+cmp(v)+'</text>';
+  for(i=0;i<=6;i++){v=x0+(x1-x0)*i/6;h+='<text class="tk" x="'+X(v)+'" y="'+(H-B+18)+'" text-anchor="middle">'+o.xf(v)+'</text>'}
+  h+='<text class="tk" x="'+((L+W-Rt)/2)+'" y="'+(H-6)+'" text-anchor="middle">'+o.xt+'</text>';
+  if(o.zero)h+='<line class="zl" x1="'+L+'" x2="'+(W-Rt)+'" y1="'+Y(0)+'" y2="'+Y(0)+'"/>';
+  o.series.forEach(function(x){h+='<path class="s-'+x.k+'" d="'+x.y.map(function(y,j){return (j?'L':'M')+X(xs[j]).toFixed(1)+' '+Y(y).toFixed(1)}).join('')+'"/>'});
+  (o.marks||[]).forEach(function(m,j){
+    var right=X(m.x)>W*0.7;
+    h+='<circle class="s-'+m.k+'" cx="'+X(m.x)+'" cy="'+Y(m.y)+'" r="5"/><text class="mk" x="'+(X(m.x)+(right?-9:9))+'" y="'+(Y(m.y)-10-j*15)+'" text-anchor="'+(right?'end':'start')+'">'+m.t+'</text>';
+  });
+  el.innerHTML=h+'</svg>';
+}
+
+/* run */
+function run(){
+  var cm=s.price-s.vc,bu=cm>0?s.fixed/cm:Infinity,k=calcKPI();
+  R=[['Worst case',s.g-s.sp,'worst'],['Expected',s.g,'exp'],['Best case',s.g+s.sp,'best']].map(function(a){
+    var r=sim(Math.max(a[1],-99));r.n=a[0];r.k=a[2];return r});
+  var e=R[1],v;
+  if(cm<=0){v='Each unit sells for '+fmt(s.price)+' and costs '+fmt(s.vc)+' to make, so every sale loses money. Raise the price or cut variable costs to reach break-even.'}
+  else{
+    v='After '+fmt(s.startup)+' in startup costs, you break even at '+num(Math.ceil(bu))+' units a month ('+fmt(Math.ceil(bu)*s.price)+' in sales). ';
+    v+=e.pm?(e.pm===1?'Your month-1 sales are already above that. ':'At '+r1(s.g)+'% monthly growth you reach it in month '+e.pm+'. '):'At '+r1(s.g)+'% monthly growth you do not reach it within '+N+' months. ';
+    v+=e.out?'Cash runs out in month '+e.out+'.':(e.lowM?'Cash stays positive, with a low of '+fmt(e.low)+' in month '+e.lowM+'.':'Cash never drops below your starting balance.');
+  }
+  $('verdict').textContent=v;
+  $('tbody').innerHTML=R.map(function(r){
+    return '<tr><th scope="row">'+r.n+'</th><td>'+r1(r.g)+'%</td><td>'+(r.pm?'Month '+r.pm:'Not within '+N+' months')+'</td><td>'+fmt(r.low)+'</td><td class="'+(r.out?'bad':'good')+'">'+(r.out?'Cash out in month '+r.out:'Lasts '+N+' months')+'</td></tr>'}).join('');
+  
+  /* KPI cards */
+  $('kpi').innerHTML='<div class="kpi-card"><div class="label">Contribution Margin</div><div class="value">'+fmt(k.contributionMargin)+'</div></div>'+
+    '<div class="kpi-card"><div class="label">CM Ratio</div><div class="value">'+k.contributionMarginRatio.toFixed(1)+'%</div></div>'+
+    '<div class="kpi-card"><div class="label">Break-even Units</div><div class="value">'+(isFinite(k.breakEvenUnits)?num(Math.ceil(k.breakEvenUnits)):'N/A')+'</div></div>'+
+    '<div class="kpi-card"><div class="label">Margin of Safety</div><div class="value '+(k.marginOfSafety>20?'good':k.marginOfSafety>10?'warn':'bad')+'">'+(k.marginOfSafety?k.marginOfSafety+'%':'N/A')+'</div></div>'+
+    '<div class="kpi-card"><div class="label">Projected ROI</div><div class="value '+(k.roi>0?'good':'bad')+'">'+k.roi.toFixed(1)+'%</div></div>'+
+    '<div class="kpi-card"><div class="label">Total Revenue ('+N+'mo)</div><div class="value">'+cmp(k.totalRevenue)+'</div></div>';
+  
+  /* Profit/Loss table */
+  var taxRate=s.tax/100;
+  $('pltable').innerHTML=e.units.map(function(u,i){
+    var m=i+1,rev=u*s.price,vc=u*s.vc,profitBeforeTax=rev-vc-s.fixed,tax=profitBeforeTax>0?profitBeforeTax*taxRate:0,netProfit=profitBeforeTax-tax;
+    return '<tr><td>'+m+'</td><td>'+num(u)+'</td><td>'+fmt(rev)+'</td><td>'+fmt(vc)+'</td><td>'+fmt(s.fixed)+'</td><td>'+fmt(tax)+'</td><td class="'+(netProfit>=0?'good':'bad')+'">'+fmt(netProfit)+'</td><td>'+fmt(e.cash[m])+'</td></tr>';
+  }).join('');
+  
+  var mo=[];for(var m=0;m<=N;m++)mo.push(m);
+  chart($('cash'),{label:'Cash balance by month for the worst, expected and best case',xs:mo,xt:'Month',xf:function(x){return Math.round(x)},zero:1,
+    series:R.map(function(r){return {k:r.k,y:r.cash}}),
+    marks:R.filter(function(r){return r.out}).map(function(r){return {x:r.out,y:r.cash[r.out],k:r.k,t:'Cash out, month '+r.out}})});
+  var xmax=Math.max(isFinite(bu)?bu*2:0,s.u0*1.5,20),xs=[];
+  for(var i=0;i<=24;i++)xs.push(xmax*i/24);
+  chart($('be'),{label:'Sales and total costs by units sold per month',xs:xs,xt:'Units sold per month',xf:function(x){return num(x)},
+    series:[{k:'rev',y:xs.map(function(x){return x*s.price})},{k:'cost',y:xs.map(function(x){return s.fixed+x*s.vc})}],
+    marks:isFinite(bu)?[{x:bu,y:bu*s.price,k:'rev',t:'Break-even: '+num(Math.ceil(bu))+' units'}]:[]});
+  
+  /* Profit chart */
+  chart($('profit'),{label:'Monthly profit/loss',xs:mo.slice(1),xt:'Month',xf:function(x){return Math.round(x)},zero:1,
+    series:[{k:'profit',y:e.profits}]});
+  
+  /* Cumulative profit chart */
+  var cum=[],c=0;
+  e.profits.forEach(function(p){c+=p;cum.push(c)});
+  chart($('cumulative'),{label:'Cumulative profit/loss',xs:mo.slice(1),xt:'Month',xf:function(x){return Math.round(x)},zero:1,
+    series:[{k:'cumulative',y:cum}]});
+}
+
+/* saved scenarios */
+function saved(){try{return JSON.parse(store.get('bcr.saved')||'[]')}catch(e){return []}}
+function drawSaved(){var a=saved();$('list').innerHTML=a.length?a.map(function(x,i){return '<li><span>'+esc(x.n)+'</span><button type="button" data-l="'+i+'">Load</button><button type="button" data-d="'+i+'">Delete</button></li>'}).join(''):'<li class="mute">No saved scenarios yet.</li>'}
+$('save').onclick=function(){
+  var a=saved(),n=$('sname').value.trim()||'Scenario '+(a.length+1);
+  a.push({n:n,v:JSON.parse(JSON.stringify(s)),c:sym});
+  $('msg').textContent=store.set('bcr.saved',JSON.stringify(a))?'Saved "'+n+'".':'This browser is blocking saving. Use Export CSV instead.';
+  $('sname').value='';drawSaved();
+};
+$('list').onclick=function(ev){
+  var b=ev.target.closest('button');if(!b)return;
+  var a=saved();
+  if(b.dataset.l!==undefined){var x=a[+b.dataset.l];if(!x)return;F.forEach(function(f){if(x.v[f.id]!==undefined)setField(f,x.v[f.id])});setCur(x.c);$('msg').textContent='Loaded "'+x.n+'".';run()}
+  else if(b.dataset.d!==undefined){a.splice(+b.dataset.d,1);store.set('bcr.saved',JSON.stringify(a));$('msg').textContent='Scenario deleted.';drawSaved()}
+};
+
+/* export */
+$('csv').onclick=function(){
+  var e=R[1],taxRate=s.tax/100;
+  var rows=[['Month','Units','Revenue','Variable Costs','Fixed Costs','Tax','Net Profit','Cash Balance']];
+  for(var m=1;m<=N;m++){
+    var u=e.units[m-1],rev=u*s.price,vc=u*s.vc,profitBeforeTax=rev-vc-s.fixed,tax=profitBeforeTax>0?profitBeforeTax*taxRate:0,netProfit=profitBeforeTax-tax;
+    rows.push([m,u.toFixed(1),Math.round(rev),Math.round(vc),Math.round(s.fixed),Math.round(tax),Math.round(netProfit),Math.round(e.cash[m])]);
+  }
+  var a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([rows.map(function(r){return r.join(',')}).join('\n')],{type:'text/csv'}));
+  a.download='cash-runway.csv';document.body.appendChild(a);a.click();a.remove();URL.revokeObjectURL(a.href);
+};
+$('pdf').onclick=function(){window.print()};
+
+setCur(store.get('bcr.cur')||'₦');
+drawSaved();
+run();
+})();
+</script>
+</body>
+</html>
